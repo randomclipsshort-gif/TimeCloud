@@ -108,17 +108,33 @@ export default function AuthPage({
   const [loading, setLoading] = useState(false);
   const [registerPassword, setRegisterPassword] = useState("");
   const loginFormRef = useRef(null);
-  const [showSessionCard, setShowSessionCard] = useState(restoringSession);
+  const [sessionCardPhase, setSessionCardPhase] = useState(
+    restoringSession ? "loading" : "hidden",
+  );
+  const wasRestoringSessionRef = useRef(restoringSession);
 
   useEffect(() => {
     if (restoringSession) {
-      setShowSessionCard(true);
+      wasRestoringSessionRef.current = true;
+      setSessionCardPhase("loading");
       return undefined;
     }
-    if (!showSessionCard) return undefined;
-    const timeout = window.setTimeout(() => setShowSessionCard(false), 260);
-    return () => window.clearTimeout(timeout);
-  }, [restoringSession, showSessionCard]);
+    if (!wasRestoringSessionRef.current) return undefined;
+    wasRestoringSessionRef.current = false;
+    setSessionCardPhase("complete");
+    const fadeTimeout = window.setTimeout(
+      () => setSessionCardPhase("fading"),
+      520,
+    );
+    const hideTimeout = window.setTimeout(
+      () => setSessionCardPhase("hidden"),
+      870,
+    );
+    return () => {
+      window.clearTimeout(fadeTimeout);
+      window.clearTimeout(hideTimeout);
+    };
+  }, [restoringSession]);
 
   useEffect(() => {
     if (!open) return;
@@ -281,32 +297,38 @@ export default function AuthPage({
 
   const isLogin = activeTab === "login";
   const isRecovery = activeTab === "recover";
+  const showSessionCard = sessionCardPhase !== "hidden";
+  const showAuthCard =
+    open && (sessionCardPhase === "fading" || sessionCardPhase === "hidden");
+  const sessionStatusVisible =
+    restoringSession || sessionCardPhase === "complete";
   const showOverlay = open || restoringSession || showSessionCard;
 
   return (
     <>
       <div
         className={`fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-[6px] transition-opacity duration-300 ease-out motion-reduce:transition-none sm:p-6 ${showOverlay ? "opacity-100" : "pointer-events-none opacity-0"}`}
-        role={open ? "dialog" : restoringSession ? "status" : undefined}
-        aria-modal={open || undefined}
+        role={showAuthCard ? "dialog" : sessionStatusVisible ? "status" : undefined}
+        aria-modal={showAuthCard || undefined}
         aria-labelledby={
-          open
+          showAuthCard
             ? "auth-title"
-            : restoringSession
+            : sessionStatusVisible
               ? "session-restoration-title"
               : undefined
         }
-        aria-hidden={!open && !restoringSession}
+        aria-hidden={!showOverlay}
       >
         <div className="grid w-full max-w-[360px]">
           {showSessionCard && (
             <section
-              className={`col-start-1 row-start-1 min-h-[178px] w-full max-w-[340px] justify-self-center self-center rounded-[14px] border border-[#E2E8F0] bg-white px-6 py-6 shadow-[0_24px_70px_rgba(15,23,42,0.16)] transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
-                restoringSession
+              className={`col-start-1 row-start-1 min-h-[178px] w-full max-w-[340px] justify-self-center self-center rounded-[14px] border border-[#E2E8F0] bg-white px-6 py-6 shadow-[0_24px_70px_rgba(15,23,42,0.16)] transition-[opacity,transform] duration-[350ms] ease-out motion-reduce:transition-none ${
+                sessionCardPhase === "loading" ||
+                sessionCardPhase === "complete"
                   ? "session-card-enter scale-100 opacity-100"
                   : "pointer-events-none scale-[0.98] opacity-0"
               }`}
-              aria-hidden={!restoringSession}
+              aria-hidden={!sessionStatusVisible}
             >
               <div className="flex flex-col items-center text-center">
                 <div className="relative mb-4 flex h-11 w-11 items-center justify-center">
@@ -330,16 +352,29 @@ export default function AuthPage({
                 <div
                   className="relative mx-auto mt-4 h-[3px] w-32 overflow-hidden rounded-full bg-slate-100"
                   role="progressbar"
-                  aria-label="Session check in progress"
+                  aria-label={
+                    sessionCardPhase === "complete"
+                      ? "Session check complete"
+                      : "Session check in progress"
+                  }
                   aria-valuemin={0}
                   aria-valuemax={100}
+                  aria-valuenow={
+                    sessionCardPhase === "complete" ? 100 : undefined
+                  }
                 >
-                  <span className="session-progress-indicator block h-full rounded-full bg-[#009966]" />
+                  <span
+                    className={`session-progress-indicator block h-full rounded-full bg-[#009966] ${
+                      sessionCardPhase === "loading"
+                        ? "session-progress-active"
+                        : "session-progress-complete"
+                    }`}
+                  />
                 </div>
               </div>
             </section>
           )}
-          {open && (
+          {showAuthCard && (
             <section className="auth-card-enter col-start-1 row-start-1 max-h-[95vh] w-full self-center overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-7 shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
           <div className="mb-5 text-center">
             <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-[9px] bg-[#009966] text-white">

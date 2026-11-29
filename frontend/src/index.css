@@ -89,14 +89,13 @@
 }
 
 @keyframes session-progress {
-  0%,
-  100% {
-    width: 78%;
-    opacity: 0.85;
+  from {
+    width: 0;
+    opacity: 0.8;
   }
 
-  50% {
-    width: 82%;
+  to {
+    width: 88%;
     opacity: 1;
   }
 }
@@ -127,11 +126,22 @@
 }
 
 .auth-card-enter {
-  animation: auth-card-enter 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: auth-card-enter 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .session-progress-indicator {
-  animation: session-progress 1.8s ease-in-out infinite;
+  transition:
+    width 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 420ms ease-out;
+}
+
+.session-progress-active {
+  animation: session-progress 2.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.session-progress-complete {
+  width: 100%;
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -140,9 +150,13 @@
     animation: none;
   }
 
-  .session-progress-indicator {
+  .session-progress-active {
     width: 82%;
     animation: none;
+  }
+
+  .session-progress-indicator {
+    transition: none;
   }
 }
 
