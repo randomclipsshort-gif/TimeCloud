@@ -89,12 +89,15 @@
 }
 
 @keyframes session-progress {
-  from {
-    left: -35%;
+  0%,
+  100% {
+    width: 78%;
+    opacity: 0.85;
   }
 
-  to {
-    left: 100%;
+  50% {
+    width: 82%;
+    opacity: 1;
   }
 }
 
@@ -128,7 +131,7 @@
 }
 
 .session-progress-indicator {
-  animation: session-progress 1.6s ease-in-out infinite alternate;
+  animation: session-progress 1.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -138,8 +141,7 @@
   }
 
   .session-progress-indicator {
-    left: 0;
-    width: 100%;
+    width: 82%;
     animation: none;
   }
 }

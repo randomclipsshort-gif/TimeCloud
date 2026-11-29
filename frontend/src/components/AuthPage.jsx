@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Clock3, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Clock3, Eye, EyeOff } from "lucide-react";
 import { authClient } from "../lib/authClient.js";
 
 const fieldClassName =
@@ -301,39 +301,41 @@ export default function AuthPage({
         <div className="grid w-full max-w-[360px]">
           {showSessionCard && (
             <section
-              className={`col-start-1 row-start-1 self-center rounded-xl border border-[#E2E8F0] bg-white p-7 shadow-[0_24px_70px_rgba(15,23,42,0.16)] transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
+              className={`col-start-1 row-start-1 min-h-[178px] w-full max-w-[340px] justify-self-center self-center rounded-[14px] border border-[#E2E8F0] bg-white px-6 py-6 shadow-[0_24px_70px_rgba(15,23,42,0.16)] transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
                 restoringSession
                   ? "session-card-enter scale-100 opacity-100"
                   : "pointer-events-none scale-[0.98] opacity-0"
               }`}
               aria-hidden={!restoringSession}
             >
-              <div className="text-center">
-                <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-[#009966]">
-                  <LoaderCircle
-                    size={23}
-                    className="animate-spin motion-reduce:animate-none"
+              <div className="flex flex-col items-center text-center">
+                <div className="relative mb-4 flex h-11 w-11 items-center justify-center">
+                  <span
+                    className="absolute inset-0 animate-spin rounded-full border-2 border-slate-100 border-b-[#009966] motion-reduce:animate-none"
                     aria-hidden="true"
                   />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-50 text-[#009966]">
+                    <Clock3 size={12} strokeWidth={2.5} aria-hidden="true" />
+                  </span>
                 </div>
                 <h2
                   id="session-restoration-title"
-                  className="text-sm font-semibold tracking-tight text-slate-900"
+                  className="text-[14px] font-semibold tracking-tight text-slate-900"
                 >
-                  Restoring your secure session
+                  Restoring your secure session...
                 </h2>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Checking for an active account session
+                <p className="mt-1 text-[12px] text-slate-500">
+                  Checking for an active account session.
                 </p>
-              </div>
-              <div
-                className="relative mt-5 h-1 overflow-hidden rounded-full bg-slate-100"
-                role="progressbar"
-                aria-label="Session check in progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <span className="session-progress-indicator absolute inset-y-0 w-[35%] rounded-full bg-[#009966]" />
+                <div
+                  className="relative mx-auto mt-4 h-[3px] w-32 overflow-hidden rounded-full bg-slate-100"
+                  role="progressbar"
+                  aria-label="Session check in progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <span className="session-progress-indicator block h-full rounded-full bg-[#009966]" />
+                </div>
               </div>
             </section>
           )}
