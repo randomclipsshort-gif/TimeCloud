@@ -108,6 +108,9 @@ export default function AuthPage({
   const [loading, setLoading] = useState(false);
   const [registerPassword, setRegisterPassword] = useState("");
   const loginFormRef = useRef(null);
+  const authCardRef = useRef(null);
+  const shouldAnimateAuthHeightRef = useRef(false);
+  const [authCardHeight, setAuthCardHeight] = useState(null);
   const progressBarRef = useRef(null);
   const [completionStartWidth, setCompletionStartWidth] = useState("0px");
   const [sessionCardPhase, setSessionCardPhase] = useState(
@@ -151,7 +154,28 @@ export default function AuthPage({
     setRegisterPassword("");
   }, [open, recoveryMode]);
 
+  useLayoutEffect(() => {
+    if (!shouldAnimateAuthHeightRef.current) return undefined;
+    shouldAnimateAuthHeightRef.current = false;
+    const card = authCardRef.current;
+    if (!card) return undefined;
+    const currentHeight = card.style.height;
+    card.style.height = "auto";
+    const nextHeight = card.getBoundingClientRect().height;
+    card.style.height = currentHeight;
+    card.getBoundingClientRect();
+    setAuthCardHeight(nextHeight);
+    const timeout = window.setTimeout(() => setAuthCardHeight(null), 350);
+    return () => window.clearTimeout(timeout);
+  }, [activeTab]);
+
   const switchTab = (tab) => {
+    if (tab === activeTab) return;
+    const card = authCardRef.current;
+    if (card) {
+      shouldAnimateAuthHeightRef.current = true;
+      setAuthCardHeight(card.getBoundingClientRect().height);
+    }
     setActiveTab(tab);
     setError("");
     setMessage("");
@@ -386,7 +410,15 @@ export default function AuthPage({
             </section>
           )}
           {showAuthCard && (
-            <section className="auth-card-enter col-start-1 row-start-1 max-h-[95vh] w-full self-center overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-7 shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
+            <section
+              ref={authCardRef}
+              className="auth-card-enter col-start-1 row-start-1 max-h-[95vh] w-full self-center overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-7 shadow-[0_24px_70px_rgba(15,23,42,0.16)] transition-[height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
+              style={{
+                height:
+                  authCardHeight === null ? undefined : `${authCardHeight}px`,
+                overflow: authCardHeight === null ? undefined : "hidden",
+              }}
+            >
           <div className="mb-5 text-center">
             <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-[9px] bg-[#009966] text-white">
               <Clock3 size={17} strokeWidth={2.2} aria-hidden="true" />
@@ -494,7 +526,7 @@ export default function AuthPage({
               role="tabpanel"
               aria-labelledby="auth-tab-login"
               onSubmit={handleLogin}
-              className="space-y-3"
+              className="auth-panel-enter space-y-3"
             >
               <AuthField
                 id="loginEmail"
@@ -534,7 +566,7 @@ export default function AuthPage({
               role="tabpanel"
               aria-labelledby="auth-tab-register"
               onSubmit={handleRegister}
-              className="space-y-3"
+              className="auth-panel-enter space-y-3"
             >
               <AuthField
                 id="regName"
