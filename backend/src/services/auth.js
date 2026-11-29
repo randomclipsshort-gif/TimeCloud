@@ -5,6 +5,14 @@ import { getServerConfig } from "../config/config.js";
 import { CLIENT_IP_HEADER } from "../config/gateway.js";
 import { getMongoDb } from "../config/mongodb.js";
 
+function sanitizeProviderMessage(message) {
+  if (typeof message !== "string") return undefined;
+  return message
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email redacted]")
+    .replace(/\bre_[A-Za-z0-9_-]+\b/g, "[API key redacted]")
+    .slice(0, 300);
+}
+
 export function getAuthCookieAttributes(config) {
   const isProduction = config.isProduction === true;
   const appHostname = new URL(config.appOrigin).hostname;
@@ -95,11 +103,19 @@ export function createAuth({
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {
+        const responseBody = await response.json().catch(() => null);
         const error = new Error(
           `Resend rejected the email request with status ${response.status}.`,
         );
         error.code = "RESEND_EMAIL_REJECTED";
         error.status = response.status;
+        error.providerCode =
+          typeof responseBody?.name === "string"
+            ? responseBody.name.slice(0, 80)
+            : undefined;
+        error.providerMessage = sanitizeProviderMessage(
+          responseBody?.message,
+        );
         throw error;
       }
       return;
@@ -146,6 +162,14 @@ export function createAuth({
           name: error instanceof Error ? error.name : "UnknownError",
           code: typeof error?.code === "string" ? error.code : undefined,
           status: Number.isInteger(error?.status) ? error.status : undefined,
+          providerCode:
+            typeof error?.providerCode === "string"
+              ? error.providerCode
+              : undefined,
+          providerMessage:
+            typeof error?.providerMessage === "string"
+              ? error.providerMessage
+              : undefined,
         });
         throw error;
       }

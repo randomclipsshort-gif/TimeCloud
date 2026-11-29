@@ -102,6 +102,52 @@ test("configured Resend credentials send reset email over HTTPS", async () => {
   });
 });
 
+test("Resend rejection logs a sanitized provider reason", async () => {
+  const originalError = console.error;
+  const loggedErrors = [];
+  console.error = (...args) => loggedErrors.push(args);
+  const auth = createAuth({
+    database: { collection: () => ({}) },
+    env: {
+      ...authEnv,
+      RESEND_API_KEY: "re_test_key",
+      RESEND_FROM: "TimeCloud <onboarding@resend.dev>",
+    },
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({
+          name: "validation_error",
+          message:
+            "Sender onboarding@resend.dev cannot send to person@example.test.",
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      ),
+  });
+
+  try {
+    await assert.rejects(
+      auth.options.emailAndPassword.sendResetPassword({
+        user: { email: "person@example.test" },
+        url: "https://api.example.test/api/auth/reset-password/example-token",
+      }),
+      /status 400/,
+    );
+  } finally {
+    console.error = originalError;
+  }
+
+  assert.equal(loggedErrors.length, 1);
+  assert.deepEqual(loggedErrors[0][1], {
+    provider: "resend",
+    name: "Error",
+    code: "RESEND_EMAIL_REJECTED",
+    status: 400,
+    providerCode: "validation_error",
+    providerMessage:
+      "Sender [email redacted] cannot send to [email redacted].",
+  });
+});
+
 test("configured password reset emails use the supplied recipient and link", async () => {
   let transportUrl;
   let mail;
