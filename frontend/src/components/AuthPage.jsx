@@ -392,10 +392,20 @@ export default function AuthPage({
     try {
       const { error: resetError } = await authClient.requestPasswordReset({
         email,
-        redirectTo: window.location.origin,
+        redirectTo: new URL(
+          window.location.pathname,
+          window.location.origin,
+        ).toString(),
       });
       if (resetError) {
-        setError(resetError.message);
+        setError(
+          resetError.code === "RESET_PASSWORD_DISABLED"
+            ? "Password reset email is not configured. Please contact support."
+            : getAuthErrorMessage(
+                resetError,
+                "The reset link could not be sent. Please try again.",
+              ),
+        );
         return;
       }
       setMessage("If an account exists for that email, a password reset link has been sent.");

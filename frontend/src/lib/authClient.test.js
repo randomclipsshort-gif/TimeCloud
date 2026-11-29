@@ -167,3 +167,33 @@ test("frontend auth client returns server errors in the established error shape"
     globalThis.fetch = originalFetch;
   }
 });
+
+test("password reset uses the Better Auth endpoint and preserves the app callback path", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url: String(url), options });
+    return new Response(JSON.stringify({ status: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    const result = await authClient.requestPasswordReset({
+      email: "person@example.com",
+      redirectTo: "https://app.example.com/timecloud-login.html",
+    });
+
+    assert.deepEqual(result, { data: { status: true }, error: null });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, "/api/auth/request-password-reset");
+    assert.equal(requests[0].options.credentials, "include");
+    assert.deepEqual(JSON.parse(requests[0].options.body), {
+      email: "person@example.com",
+      redirectTo: "https://app.example.com/timecloud-login.html",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

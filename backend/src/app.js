@@ -22,7 +22,11 @@ export function createApp({
   app.disable("x-powered-by");
   app.set("trust proxy", false);
   app.use(helmet());
-  app.use(createCorsMiddleware(config.appOrigin));
+  app.use(
+    createCorsMiddleware(config.appOrigin, {
+      allowLocalhostAliases: !config.isProduction,
+    }),
+  );
   app.use(
     createGatewayMiddleware({
       env,

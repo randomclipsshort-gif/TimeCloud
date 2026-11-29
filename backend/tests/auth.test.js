@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getServerConfig } from "../src/config/config.js";
 import {
+  createAuth,
   deleteUserAppData,
   getAuthCookieAttributes,
 } from "../src/services/auth.js";
@@ -41,6 +42,58 @@ test("auth cookies allow secure cross-site production sessions and keep localhos
     sameSite: "lax",
     path: "/",
   });
+});
+
+const authEnv = {
+  MONGODB_URI: "mongodb://localhost:27017",
+  MONGODB_DB_NAME: "timecloud",
+  AUTH_SECRET: "a".repeat(32),
+  APP_ORIGIN: "http://localhost:5173",
+  API_ORIGIN: "http://localhost:10000",
+};
+
+test("password reset email is disabled when SMTP is not configured", () => {
+  const auth = createAuth({
+    database: { collection: () => ({}) },
+    env: authEnv,
+    createTransport: () => {
+      throw new Error("SMTP transport must not be created.");
+    },
+  });
+
+  assert.equal(auth.options.emailAndPassword.sendResetPassword, undefined);
+});
+
+test("configured password reset emails use the supplied recipient and link", async () => {
+  let transportUrl;
+  let mail;
+  const auth = createAuth({
+    database: { collection: () => ({}) },
+    env: {
+      ...authEnv,
+      SMTP_URL: "smtps://mail.example.test",
+      SMTP_FROM: "TimeCloud <no-reply@example.test>",
+    },
+    createTransport: (url) => {
+      transportUrl = url;
+      return {
+        async sendMail(message) {
+          mail = message;
+        },
+      };
+    },
+  });
+
+  await auth.options.emailAndPassword.sendResetPassword({
+    user: { email: "person@example.test" },
+    url: "https://api.example.test/api/auth/reset-password/example-token",
+  });
+
+  assert.equal(transportUrl, "smtps://mail.example.test");
+  assert.equal(mail.from, "TimeCloud <no-reply@example.test>");
+  assert.equal(mail.to, "person@example.test");
+  assert.equal(mail.subject, "Reset your TimeCloud password");
+  assert.match(mail.text, /https:\/\/api\.example\.test\/api\/auth\/reset-password\/example-token/);
 });
 
 function createDatabase(initialDocuments = {}) {

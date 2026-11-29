@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createServer } from "node:http";
 import { createApp } from "./src/app.js";
 import { getServerConfig } from "./src/config/config.js";
+import { getMongoDb } from "./src/config/mongodb.js";
 import { startPayslipAutoSaveScheduler } from "./src/services/payslipAutoSave.js";
 
 const port = Number.parseInt(process.env.PORT || "10000", 10);

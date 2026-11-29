@@ -24,6 +24,9 @@ The service binds to `0.0.0.0` and uses `PORT` (default `10000`). Check
 Private financial features also require a generated
 `PRIVATE_DATA_ENCRYPTION_KEY` in `backend/.env`; without it, private-data API
 requests fail closed and the rest of local development remains available.
+Password reset also requires a working SMTP provider configured with both
+`SMTP_URL` and `SMTP_FROM`; without them, reset requests now return an explicit
+configuration error instead of appearing to succeed.
 
 Run backend tests:
 
@@ -55,9 +58,30 @@ Set these variables in the Render service:
 | `TIMECLOUD_GATEWAY_SECRET` | Required in production; same random 64-character hexadecimal secret as Vercel. |
 | `PRIVATE_DATA_ENCRYPTION_KEY` | Required for private financial data; random 32-byte key encoded as 64 hexadecimal characters. |
 | `PORT` | Supplied by Render; do not hardcode a production port. |
-| `SMTP_URL` | Optional SMTP/SMTPS URL for password-reset email. |
-| `SMTP_FROM` | Optional sender address; configure together with `SMTP_URL`. |
+| `SMTP_URL` | Resend SMTP URL for password-reset email; required to enable reset links. |
+| `SMTP_FROM` | Sender address on a domain verified with Resend. |
 | `NODE_ENV` | Set to `production`. |
+
+### Configure Resend password-reset email
+
+1. Verify a sending domain in Resend and create an API key with permission to
+   send email.
+2. In Render's backend service environment, set:
+
+   ```text
+   SMTP_URL=smtps://resend:re_YOUR_API_KEY@smtp.resend.com:465
+   SMTP_FROM=TimeCloud <no-reply@your-verified-domain.com>
+   ```
+
+   Replace the example API key and sender domain with your real values. Keep
+   the API key only in Render's environment settings (and `backend/.env` for
+   local development); never commit it or put it in a frontend variable.
+3. Save the environment changes and redeploy/restart the backend. Reset emails
+   will then be sent through Resend's SMTP service.
+
+For local development, set the same two variables in `backend/.env` and restart
+the backend. Resend's SMTP host is `smtp.resend.com`, username is `resend`, and
+port `465` uses implicit TLS. See the [Resend SMTP guide](https://resend.com/docs/send-with-smtp).
 
 The backend automatically saves a payslip snapshot for a payroll period at
 11:59 PM Asia/Manila on the 10th or 25th when that account has payroll activity

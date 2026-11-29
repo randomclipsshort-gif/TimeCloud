@@ -97,6 +97,21 @@ export function createAuth({
   if (!config.isProduction && config.appOrigin !== "http://127.0.0.1:5173") {
     trustedOrigins.push("http://127.0.0.1:5173");
   }
+  const emailAndPassword = {
+    enabled: true,
+    requireEmailVerification: false,
+    revokeSessionsOnPasswordReset: true,
+  };
+  if (config.smtpUrl && config.smtpFrom) {
+    emailAndPassword.sendResetPassword = async ({ user, url }) => {
+      await sendMail({
+        to: user.email,
+        subject: "Reset your TimeCloud password",
+        url,
+        purpose: "reset the password",
+      });
+    };
+  }
 
   return betterAuth({
     appName: "TimeCloud",
@@ -105,19 +120,7 @@ export function createAuth({
     secret: config.secret,
     database: mongodbAdapter(database),
     trustedOrigins,
-    emailAndPassword: {
-      enabled: true,
-      requireEmailVerification: false,
-      revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ user, url }) => {
-        await sendMail({
-          to: user.email,
-          subject: "Reset your TimeCloud password",
-          url,
-          purpose: "reset the password",
-        });
-      },
-    },
+    emailAndPassword,
     session: {
       expiresIn: 60 * 60,
       updateAge: 15 * 60,

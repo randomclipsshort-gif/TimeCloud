@@ -1,10 +1,22 @@
 import { ApiError } from "../services/apiService.js";
 
-export function createCorsMiddleware(appOrigin) {
+export function createCorsMiddleware(
+  appOrigin,
+  { allowLocalhostAliases = false } = {},
+) {
+  const allowedOrigins = new Set([appOrigin]);
+  if (
+    allowLocalhostAliases &&
+    ["http://localhost:5173", "http://127.0.0.1:5173"].includes(appOrigin)
+  ) {
+    allowedOrigins.add("http://localhost:5173");
+    allowedOrigins.add("http://127.0.0.1:5173");
+  }
+
   return function corsMiddleware(request, response, next) {
     const origin = request.get("origin");
     response.vary("Origin");
-    if (origin && origin !== appOrigin) {
+    if (origin && !allowedOrigins.has(origin)) {
       if (request.method === "OPTIONS" || !["GET", "HEAD"].includes(request.method)) {
         next(new ApiError(403, "ORIGIN_REJECTED", "Cross-origin request rejected."));
         return;
@@ -13,8 +25,8 @@ export function createCorsMiddleware(appOrigin) {
       return;
     }
 
-    if (origin === appOrigin) {
-      response.set("Access-Control-Allow-Origin", appOrigin);
+    if (origin && allowedOrigins.has(origin)) {
+      response.set("Access-Control-Allow-Origin", origin);
       response.set("Access-Control-Allow-Credentials", "true");
     }
     if (request.method === "OPTIONS") {
