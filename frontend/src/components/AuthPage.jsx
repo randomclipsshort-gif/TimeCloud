@@ -608,10 +608,6 @@ export default function AuthPage({
                 <p className="text-[11px] font-medium text-slate-400">
                   Forgot password? Temporarily unavailable.
                 </p>
-                <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-                  Password reset is paused while email delivery is being set up.
-                  Please remember your password and keep it stored securely.
-                </p>
               </div>
             </form>
           ) : (
