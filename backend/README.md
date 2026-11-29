@@ -59,6 +59,18 @@ Set these variables in the Render service:
 | `SMTP_FROM` | Optional sender address; configure together with `SMTP_URL`. |
 | `NODE_ENV` | Set to `production`. |
 
+The backend automatically saves a payslip snapshot for a payroll period at
+11:59 PM Asia/Manila on the 10th or 25th when that account has payroll activity
+and no snapshot is already saved. It runs in the Render web service, so the
+user's browser does not need to be open. If the service restarts after the
+cutoff, it catches up the most recently completed cutoff when it starts.
+Because the scheduler reuses frontend payroll calculations, configure Render
+build filters to redeploy this service when those frontend calculation files
+change. Include `frontend/src/utils/payroll*.js`,
+`frontend/src/utils/holidayUtils.js`, `frontend/src/utils/incentiveTracker.js`,
+`frontend/src/lib/privateFinancialData.js`, and
+`frontend/src/data/holidayCalendar.js`.
+
 Generate the Better Auth secret locally:
 
 ```powershell

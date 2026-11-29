@@ -143,12 +143,11 @@ test("snapshotted periods disappear from active payslip periods", () => {
   );
 });
 
-test("payslip cutoff directory includes prior finance periods with source data", () => {
-  const currentPeriod = getPayrollPeriodForDate("2026-11-29");
-  const firstFuturePeriod = getPayrollPeriodForDate("2026-12-15");
-  const secondFuturePeriod = getPayrollPeriodForDate("2026-12-26");
-  const previousFinancePeriod = getPayrollPeriodForDate("2026-11-15");
-  const emptyPreviousPeriod = getPayrollPeriodForDate("2026-10-10");
+test("payslip cutoff directory uses saved history for previous periods", () => {
+  const currentPeriod = getPayrollPeriodForDate("2026-11-15");
+  const firstFuturePeriod = getPayrollPeriodForDate("2026-11-26");
+  const secondFuturePeriod = getPayrollPeriodForDate("2026-12-11");
+  const unsavedPreviousPeriod = getPayrollPeriodForDate("2026-10-25");
   const savedPreviousPayslip = createSnapshot();
   const directoryPeriods = getPayslipDirectoryPeriods({
     currentPeriod,
@@ -159,18 +158,7 @@ test("payslip cutoff directory includes prior finance periods with source data",
     ],
     payrollPeriods: [
       { period: currentPeriod, isCurrent: true, netPay: 900 },
-      {
-        period: previousFinancePeriod,
-        hasSourceData: true,
-        isCurrent: false,
-        netPay: 800,
-      },
-      {
-        period: emptyPreviousPeriod,
-        hasSourceData: false,
-        isCurrent: false,
-        netPay: 0,
-      },
+      { period: unsavedPreviousPeriod, isCurrent: false, netPay: 800 },
     ],
     payslipHistory: [savedPreviousPayslip],
   });
@@ -181,19 +169,12 @@ test("payslip cutoff directory includes prior finance periods with source data",
       currentPeriod.endDate,
       firstFuturePeriod.endDate,
       secondFuturePeriod.endDate,
-      previousFinancePeriod.endDate,
       savedPreviousPayslip.period.endDate,
     ],
   );
   assert.equal(
     directoryPeriods.some(
-      ({ period }) => period.endDate === previousFinancePeriod.endDate,
-    ),
-    true,
-  );
-  assert.equal(
-    directoryPeriods.some(
-      ({ period }) => period.endDate === emptyPreviousPeriod.endDate,
+      ({ period }) => period.endDate === unsavedPreviousPeriod.endDate,
     ),
     false,
   );
