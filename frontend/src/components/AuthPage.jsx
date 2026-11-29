@@ -604,9 +604,15 @@ export default function AuthPage({
               >
                 {loading ? "Signing in..." : "Unlock"}
               </button>
-              <button type="button" onClick={() => switchTab("recover")} className="w-full pt-1 text-center text-[11px] font-medium text-slate-400 transition hover:text-[#009966] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#009966]">
-                Forgot password?
-              </button>
+              <div className="pt-1 text-center" role="note">
+                <p className="text-[11px] font-medium text-slate-400">
+                  Forgot password? Temporarily unavailable.
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+                  Password reset is paused while email delivery is being set up.
+                  Please remember your password and keep it stored securely.
+                </p>
+              </div>
             </form>
           ) : (
             <form
