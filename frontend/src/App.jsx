@@ -6976,6 +6976,7 @@ export default function App() {
       />
       <AuthPage
         open={!authLoading && (!user || recoveryMode)}
+        showPreview={!user || recoveryMode}
         recoveryMode={recoveryMode}
         onLoginStart={beginLoginToast}
         onLoginFailure={(message, retrySignIn) =>
