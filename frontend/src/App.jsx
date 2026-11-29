@@ -1139,7 +1139,6 @@ export default function App() {
   const [expenseNote, setExpenseNote] = useState("");
   const [editingExpenseId, setEditingExpenseId] = useState(null);
   const loginToastFlowRef = useRef(null);
-  const startupToastRef = useRef(null);
   const handleLogoutRef = useRef(null);
   const confirmationResolver = useRef(null);
   const monthCarouselTimer = useRef(null);
@@ -1776,6 +1775,8 @@ export default function App() {
           "TimeCloud user",
       }
     : null;
+  const showAuthBackdrop = !user || recoveryMode;
+  const showDashboardBackdrop = authLoading || showAuthBackdrop;
   const currentMonthPrefix = `${year}-${String(monthIndex + 1).padStart(2, "0")}-`;
   const calendarPayrollPeriod = getCalendarPayrollPeriod(calendarPayrollMonth);
   const grossPay = summarizePayrollPeriod(
@@ -2552,28 +2553,14 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!authLoading || startupToastRef.current) return;
-    const toast = notify({
-      variant: "loading",
-      title: "Restoring your secure session...",
-      description: "Checking for an active account session.",
-      persistent: true,
-    });
-    startupToastRef.current = toast?.id ?? null;
-  }, [authLoading, notify]);
-
-  useEffect(() => {
     if (authLoading) return;
-    const toastId = startupToastRef.current;
     if (authError) {
       console.error("Could not restore the sign-in session:", authError.message);
-      if (toastId) {
-        startupToastRef.current = null;
-        updateToast(toastId, {
-          variant: "error",
+      if (loginToastFlowRef.current) {
+        completeLoginToast({
           title: "Session could not be restored",
-          description:
-            "The saved session could not be confirmed. Sign in to continue.",
+          message: "The saved session could not be confirmed. Sign in to continue.",
+          type: "error",
         });
       } else {
         addToast(
@@ -2583,26 +2570,22 @@ export default function App() {
       }
       return;
     }
-    if (!toastId) return;
-    startupToastRef.current = null;
-    if (user?.id) {
-      loginToastFlowRef.current = toastId;
-      updateToast(toastId, {
+    if (user?.id && !loginToastFlowRef.current) {
+      const toast = notify({
         variant: "loading",
         title: "Loading your workspace...",
         description: "Fetching your workspace and private data from the cloud.",
         persistent: true,
       });
-    } else {
-      dismissToast(toastId);
+      loginToastFlowRef.current = toast?.id ?? null;
     }
   }, [
     authLoading,
     authError,
     user?.id,
     addToast,
-    dismissToast,
-    updateToast,
+    completeLoginToast,
+    notify,
   ]);
 
   useEffect(() => {
@@ -6570,10 +6553,17 @@ export default function App() {
           </div>
         </div>
       )}
-      {user &&
+      {((user &&
         !recoveryMode &&
         workspaceLoadedForUser === user.id &&
-        !workspaceError && (
+        !workspaceError) ||
+        showDashboardBackdrop) && (
+        <div
+          aria-hidden={showDashboardBackdrop}
+          className={
+            showDashboardBackdrop ? "pointer-events-none select-none" : undefined
+          }
+        >
           <>
             <div className="sticky top-0 z-50">
               <Header
@@ -6583,7 +6573,7 @@ export default function App() {
                 isSigningOut={Boolean(signOutStatus)}
                 onLogout={handleLogout}
               />
-              {privateFinancialDataStatus !== "ready" && (
+              {user && privateFinancialDataStatus !== "ready" && (
                 <div
                   className="flex flex-col gap-2 border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between"
                   role="status"
@@ -6969,14 +6959,15 @@ export default function App() {
               </Suspense>
             </FeatureErrorBoundary>
           </>
-        )}
+        </div>
+      )}
       <ConfirmationDialog
         options={confirmation}
         onResolve={resolveConfirmation}
       />
       <AuthPage
-        open={!authLoading && (!user || recoveryMode)}
-        showPreview={!user || recoveryMode}
+        open={!authLoading && showAuthBackdrop}
+        restoringSession={authLoading}
         recoveryMode={recoveryMode}
         onLoginStart={beginLoginToast}
         onLoginFailure={(message, retrySignIn) =>

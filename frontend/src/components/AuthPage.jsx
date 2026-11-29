@@ -1,15 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  Download,
-  Eye,
-  EyeOff,
-  FileText,
-  Settings,
-} from "lucide-react";
+import { Clock3, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { authClient } from "../lib/authClient.js";
 
 const fieldClassName =
@@ -78,189 +68,6 @@ function AuthField({ id, label, type = "text", ...inputProps }) {
   );
 }
 
-function getManilaDate() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(
-    parts.filter((part) => part.type !== "literal").map(({ type, value }) => [type, value]),
-  );
-  const year = Number(values.year);
-  const month = Number(values.month) - 1;
-  const day = Number(values.day);
-  return {
-    year,
-    month,
-    day,
-    monthLabel: new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Manila",
-      month: "long",
-      year: "numeric",
-    }).format(new Date(Date.UTC(year, month, day, 12))),
-    clock: `${values.hour}:${values.minute} ${values.dayPeriod}`,
-  };
-}
-
-function AuthDashboardPreview() {
-  const { year, month, day, monthLabel, clock } = getManilaDate();
-  const firstWeekday = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const attendanceDays = new Set([2, 4, 7, 9, 12, 15, 18, 21, 24, 27]);
-  const calendarCells = [
-    ...Array.from({ length: firstWeekday }, () => null),
-    ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
-  ];
-
-  return (
-    <div
-      className="min-h-screen bg-slate-50 text-slate-800"
-      aria-hidden="true"
-    >
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex min-h-16 max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#009966] text-white">
-              <Clock3 size={18} />
-            </span>
-            <div>
-              <p className="text-sm font-bold leading-tight">TimeCloud</p>
-              <p className="text-[10px] text-slate-500">Personal Time &amp; Financial Hub</p>
-            </div>
-          </div>
-          <div className="hidden items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:flex">
-            <span className="rounded-lg bg-[#009966] px-3 py-2 text-[11px] font-semibold text-white">
-              Time &amp; Calendar Hub
-            </span>
-            <span className="px-3 py-2 text-[11px] font-medium text-slate-500">
-              Quick Stats &amp; Finance Hub
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-[11px] text-slate-600">
-              <Clock3 size={13} className="text-[#009966]" />
-              {clock} <span className="font-sans text-[10px]">PHT</span>
-            </div>
-            <span className="hidden h-8 items-center gap-1.5 rounded-lg bg-[#009966] px-3 text-[11px] font-semibold text-white md:flex">
-              <FileText size={13} /> View Payslip
-            </span>
-            <span className="hidden h-8 w-8 items-center justify-center rounded-lg text-slate-400 sm:flex">
-              <Download size={15} />
-            </span>
-            <span className="hidden h-8 w-8 items-center justify-center rounded-lg text-slate-400 sm:flex">
-              <Settings size={15} />
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <nav className="mx-auto flex max-w-[1080px] justify-center px-4 pt-5 sm:pt-7">
-        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-[#009966]">
-          <CalendarDays size={14} />
-          Time &amp; Calendar Hub
-        </div>
-      </nav>
-
-      <main className="mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-5 px-4 py-5 sm:px-6 sm:py-7 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#009966]">
-                Selected Day
-              </p>
-              <h2 className="mt-1 text-base font-semibold">Attendance Breakdown</h2>
-            </div>
-            <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-medium text-slate-500">
-              {year}-{String(month + 1).padStart(2, "0")}-{String(day).padStart(2, "0")}
-            </span>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="rounded bg-slate-200/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
-                Regular Workday
-              </span>
-              <span className="text-[10px] font-semibold text-[#009966]">100% + OT</span>
-            </div>
-            <p className="text-sm font-semibold">Standard Shift Day</p>
-            <p className="mt-1 text-[11px] text-slate-500">Attendance summary</p>
-          </div>
-          <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
-            <div className="mb-3 flex items-center justify-between border-b border-emerald-100 pb-3">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-900">
-                Estimated Daily Earnings
-              </span>
-              <span className="text-sm font-bold text-[#009966]">₱—</span>
-            </div>
-            <div className="space-y-2 text-[11px] text-slate-500">
-              <div className="flex justify-between"><span>Base Daily Wage</span><span>—</span></div>
-              <div className="flex justify-between"><span>Overtime</span><span>—</span></div>
-              <div className="flex justify-between"><span>Penalty</span><span>—</span></div>
-            </div>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <span className="rounded-lg bg-[#009966] px-4 py-2 text-[11px] font-semibold text-white">Time In</span>
-            <span className="rounded-lg border border-slate-200 px-4 py-2 text-[11px] font-semibold text-slate-500">Time Out</span>
-          </div>
-        </section>
-
-        <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[#009966]">
-                Your schedule
-              </p>
-              <h2 className="mt-1 text-lg font-semibold">{monthLabel}</h2>
-            </div>
-            <div className="flex items-center gap-1">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-400"><ChevronLeft size={15} /></span>
-              <span className="rounded-lg bg-[#009966] px-3 py-2 text-[10px] font-semibold text-white">Today</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-400"><ChevronRight size={15} /></span>
-            </div>
-          </div>
-          <div className="grid grid-cols-7 border-b border-slate-100 pb-2 text-center text-[10px] font-semibold text-slate-400">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((weekday) => (
-              <span key={weekday}>{weekday}</span>
-            ))}
-          </div>
-          <div className="mt-2 grid grid-cols-7 gap-1.5 sm:gap-2">
-            {calendarCells.map((date, index) => (
-              <div
-                key={`${date || "blank"}-${index}`}
-                className={`flex min-h-[45px] flex-col items-center justify-center rounded-lg text-[11px] sm:min-h-[54px] ${
-                  date === day
-                    ? "bg-[#009966] font-semibold text-white"
-                    : date
-                      ? "border border-slate-100 bg-white text-slate-600"
-                      : ""
-                }`}
-              >
-                {date && (
-                  <>
-                    <span>{date}</span>
-                    {attendanceDays.has(date) && (
-                      <span className={`mt-1 h-1 w-1 rounded-full ${date === day ? "bg-white" : "bg-[#009966]"}`} />
-                    )}
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex flex-wrap gap-3 border-t border-slate-100 pt-4 text-[10px] text-slate-500">
-            <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#009966]" /> Workday</span>
-            <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-indigo-400" /> Leave</span>
-            <span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-amber-400" /> Holiday</span>
-          </div>
-        </section>
-      </main>
-    </div>
-  );
-}
-
 function PasswordStrength({ password }) {
   const score = [
     password.length >= 8,
@@ -289,7 +96,7 @@ function PasswordStrength({ password }) {
 
 export default function AuthPage({
   open,
-  showPreview = false,
+  restoringSession = false,
   recoveryMode = false,
   onRecoveryComplete,
   onLoginStart,
@@ -301,6 +108,17 @@ export default function AuthPage({
   const [loading, setLoading] = useState(false);
   const [registerPassword, setRegisterPassword] = useState("");
   const loginFormRef = useRef(null);
+  const [showSessionCard, setShowSessionCard] = useState(restoringSession);
+
+  useEffect(() => {
+    if (restoringSession) {
+      setShowSessionCard(true);
+      return undefined;
+    }
+    if (!showSessionCard) return undefined;
+    const timeout = window.setTimeout(() => setShowSessionCard(false), 260);
+    return () => window.clearTimeout(timeout);
+  }, [restoringSession, showSessionCard]);
 
   useEffect(() => {
     if (!open) return;
@@ -356,8 +174,13 @@ export default function AuthPage({
   const handleRegister = async (event) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    const name = String(formData.get("name")).trim();
     const email = String(formData.get("email")).trim();
     const password = String(formData.get("password"));
+    if (!name) {
+      setError("Enter your display name.");
+      return;
+    }
 
     setLoading(true);
     setError("");
@@ -365,7 +188,7 @@ export default function AuthPage({
       const { data, error: signUpError } = await authClient.signUp.email({
         email,
         password,
-        name: email.split("@")[0],
+        name,
       });
       if (signUpError) {
         setError(getAuthErrorMessage(signUpError, "Registration failed. Try again."));
@@ -458,18 +281,64 @@ export default function AuthPage({
 
   const isLogin = activeTab === "login";
   const isRecovery = activeTab === "recover";
+  const showOverlay = open || restoringSession || showSessionCard;
 
   return (
     <>
-      {showPreview && <AuthDashboardPreview />}
       <div
-        className={`fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-[6px] transition-opacity duration-200 sm:p-6 ${open ? "opacity-100" : "pointer-events-none invisible opacity-0"}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-title"
-        aria-hidden={!open}
+        className={`fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-[6px] transition-opacity duration-300 ease-out motion-reduce:transition-none sm:p-6 ${showOverlay ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        role={open ? "dialog" : restoringSession ? "status" : undefined}
+        aria-modal={open || undefined}
+        aria-labelledby={
+          open
+            ? "auth-title"
+            : restoringSession
+              ? "session-restoration-title"
+              : undefined
+        }
+        aria-hidden={!open && !restoringSession}
       >
-        <section className="max-h-[95vh] w-full max-w-[360px] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-7 shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
+        <div className="grid w-full max-w-[360px]">
+          {showSessionCard && (
+            <section
+              className={`col-start-1 row-start-1 self-center rounded-xl border border-[#E2E8F0] bg-white p-7 shadow-[0_24px_70px_rgba(15,23,42,0.16)] transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
+                restoringSession
+                  ? "session-card-enter scale-100 opacity-100"
+                  : "pointer-events-none scale-[0.98] opacity-0"
+              }`}
+              aria-hidden={!restoringSession}
+            >
+              <div className="text-center">
+                <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-[#009966]">
+                  <LoaderCircle
+                    size={23}
+                    className="animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
+                  />
+                </div>
+                <h2
+                  id="session-restoration-title"
+                  className="text-sm font-semibold tracking-tight text-slate-900"
+                >
+                  Restoring your secure session
+                </h2>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Checking for an active account session
+                </p>
+              </div>
+              <div
+                className="relative mt-5 h-1 overflow-hidden rounded-full bg-slate-100"
+                role="progressbar"
+                aria-label="Session check in progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <span className="session-progress-indicator absolute inset-y-0 w-[35%] rounded-full bg-[#009966]" />
+              </div>
+            </section>
+          )}
+          {open && (
+            <section className="auth-card-enter col-start-1 row-start-1 max-h-[95vh] w-full self-center overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-7 shadow-[0_24px_70px_rgba(15,23,42,0.16)]">
           <div className="mb-5 text-center">
             <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-[9px] bg-[#009966] text-white">
               <Clock3 size={17} strokeWidth={2.2} aria-hidden="true" />
@@ -620,6 +489,14 @@ export default function AuthPage({
               className="space-y-3"
             >
               <AuthField
+                id="regName"
+                name="name"
+                label="Display name"
+                autoComplete="name"
+                required
+                placeholder="Display name"
+              />
+              <AuthField
                 id="regEmail"
                 name="email"
                 label="Email address"
@@ -652,7 +529,9 @@ export default function AuthPage({
               </button>
             </form>
           )}
-        </section>
+            </section>
+          )}
+        </div>
       </div>
     </>
   );
