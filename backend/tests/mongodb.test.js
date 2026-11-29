@@ -41,6 +41,20 @@ test("server configuration validates frontend/API origins, secret, and optional 
     /both SMTP_URL and SMTP_FROM/,
   );
   assert.throws(
+    () => getServerConfig({ ...validEnv, RESEND_API_KEY: "re_test_key" }),
+    /both RESEND_API_KEY and RESEND_FROM/,
+  );
+  const resendConfig = getServerConfig({
+    ...validEnv,
+    RESEND_API_KEY: "re_test_key",
+    RESEND_FROM: "TimeCloud <onboarding@resend.dev>",
+  });
+  assert.equal(resendConfig.resendApiKey, "re_test_key");
+  assert.equal(
+    resendConfig.resendFrom,
+    "TimeCloud <onboarding@resend.dev>",
+  );
+  assert.throws(
     () => getServerConfig({ ...validEnv, PRIVATE_DATA_ENCRYPTION_KEY: "invalid" }),
     /64 hexadecimal characters/,
   );

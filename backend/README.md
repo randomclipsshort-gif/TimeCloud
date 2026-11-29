@@ -58,8 +58,10 @@ Set these variables in the Render service:
 | `TIMECLOUD_GATEWAY_SECRET` | Required in production; same random 64-character hexadecimal secret as Vercel. |
 | `PRIVATE_DATA_ENCRYPTION_KEY` | Required for private financial data; random 32-byte key encoded as 64 hexadecimal characters. |
 | `PORT` | Supplied by Render; do not hardcode a production port. |
-| `SMTP_URL` | Resend SMTP URL for password-reset email; required to enable reset links. |
-| `SMTP_FROM` | Sender address on a domain verified with Resend. |
+| `RESEND_API_KEY` | Resend API key for password-reset email; keep this backend-only. |
+| `RESEND_FROM` | Sender address configured in Resend. A verified domain is required for production sending. |
+| `SMTP_URL` | Optional SMTP fallback. Resend API delivery is preferred if both providers are configured. |
+| `SMTP_FROM` | Sender address for the optional SMTP fallback. |
 | `NODE_ENV` | Set to `production`. |
 
 ### Configure Resend password-reset email
@@ -69,19 +71,20 @@ Set these variables in the Render service:
 2. In Render's backend service environment, set:
 
    ```text
-   SMTP_URL=smtps://resend:re_YOUR_API_KEY@smtp.resend.com:465
-   SMTP_FROM=TimeCloud <no-reply@your-verified-domain.com>
+   RESEND_API_KEY=re_YOUR_API_KEY
+   RESEND_FROM=TimeCloud <no-reply@your-verified-domain.com>
    ```
 
    Replace the example API key and sender domain with your real values. Keep
    the API key only in Render's environment settings (and `backend/.env` for
    local development); never commit it or put it in a frontend variable.
 3. Save the environment changes and redeploy/restart the backend. Reset emails
-   will then be sent through Resend's SMTP service.
+   will then be sent through Resend's HTTPS API, avoiding SMTP connection
+   timeouts.
 
 For local development, set the same two variables in `backend/.env` and restart
-the backend. Resend's SMTP host is `smtp.resend.com`, username is `resend`, and
-port `465` uses implicit TLS. See the [Resend SMTP guide](https://resend.com/docs/send-with-smtp).
+the backend. The older `SMTP_URL` and `SMTP_FROM` variables remain available as
+a fallback. See the [Resend Node.js guide](https://resend.com/docs/send-with-nodejs).
 
 The backend automatically saves a payslip snapshot for a payroll period at
 11:59 PM Asia/Manila on the 10th or 25th when that account has payroll activity

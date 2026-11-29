@@ -64,6 +64,44 @@ test("password reset email is disabled when SMTP is not configured", () => {
   assert.equal(auth.options.emailAndPassword.sendResetPassword, undefined);
 });
 
+test("configured Resend credentials send reset email over HTTPS", async () => {
+  const requests = [];
+  const auth = createAuth({
+    database: { collection: () => ({}) },
+    env: {
+      ...authEnv,
+      RESEND_API_KEY: "re_test_key",
+      RESEND_FROM: "TimeCloud <onboarding@resend.dev>",
+    },
+    createTransport: () => {
+      throw new Error("Resend delivery must not use SMTP.");
+    },
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return new Response(JSON.stringify({ id: "email-test-id" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  });
+
+  await auth.options.emailAndPassword.sendResetPassword({
+    user: { email: "person@example.test" },
+    url: "https://api.example.test/api/auth/reset-password/example-token",
+  });
+
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, "https://api.resend.com/emails");
+  assert.equal(requests[0].options.method, "POST");
+  assert.equal(requests[0].options.headers.Authorization, "Bearer re_test_key");
+  assert.deepEqual(JSON.parse(requests[0].options.body), {
+    from: "TimeCloud <onboarding@resend.dev>",
+    to: ["person@example.test"],
+    subject: "Reset your TimeCloud password",
+    text: expectResetEmailText(),
+  });
+});
+
 test("configured password reset emails use the supplied recipient and link", async () => {
   let transportUrl;
   let mail;
@@ -95,6 +133,10 @@ test("configured password reset emails use the supplied recipient and link", asy
   assert.equal(mail.subject, "Reset your TimeCloud password");
   assert.match(mail.text, /https:\/\/api\.example\.test\/api\/auth\/reset-password\/example-token/);
 });
+
+function expectResetEmailText() {
+  return "Use this link to reset the password for your TimeCloud account:\n\nhttps://api.example.test/api/auth/reset-password/example-token\n\nIf you did not request this, you can ignore this email.";
+}
 
 function createDatabase(initialDocuments = {}) {
   const collections = new Map(

@@ -69,6 +69,7 @@ export function createAuth({
   database,
   env = process.env,
   createTransport = nodemailer.createTransport,
+  fetchImpl = globalThis.fetch,
 } = {}) {
   if (!database) {
     throw new Error("A MongoDB database is required to initialize authentication.");
@@ -77,17 +78,42 @@ export function createAuth({
   const cookieAttributes = getAuthCookieAttributes(config);
   let emailTransport;
   const sendMail = async ({ to, subject, url, purpose }) => {
-    if (!config.smtpUrl || !config.smtpFrom) {
-      throw new Error(
-        "Email delivery is not configured. Set SMTP_URL and SMTP_FROM.",
-      );
+    const text = `Use this link to ${purpose} for your TimeCloud account:\n\n${url}\n\nIf you did not request this, you can ignore this email.`;
+    if (config.resendApiKey && config.resendFrom) {
+      const response = await fetchImpl("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${config.resendApiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: config.resendFrom,
+          to: [to],
+          subject,
+          text,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        const error = new Error(
+          `Resend rejected the email request with status ${response.status}.`,
+        );
+        error.code = "RESEND_EMAIL_REJECTED";
+        error.status = response.status;
+        throw error;
+      }
+      return;
     }
+    if (!config.smtpUrl || !config.smtpFrom) {
+      throw new Error("Email delivery is not configured.");
+    }
+
     emailTransport ??= createTransport(config.smtpUrl);
     await emailTransport.sendMail({
       from: config.smtpFrom,
       to,
       subject,
-      text: `Use this link to ${purpose} for your TimeCloud account:\n\n${url}\n\nIf you did not request this, you can ignore this email.`,
+      text,
     });
   };
   const trustedOrigins = [config.appOrigin];
@@ -102,14 +128,27 @@ export function createAuth({
     requireEmailVerification: false,
     revokeSessionsOnPasswordReset: true,
   };
-  if (config.smtpUrl && config.smtpFrom) {
+  if (
+    (config.resendApiKey && config.resendFrom) ||
+    (config.smtpUrl && config.smtpFrom)
+  ) {
     emailAndPassword.sendResetPassword = async ({ user, url }) => {
-      await sendMail({
-        to: user.email,
-        subject: "Reset your TimeCloud password",
-        url,
-        purpose: "reset the password",
-      });
+      try {
+        await sendMail({
+          to: user.email,
+          subject: "Reset your TimeCloud password",
+          url,
+          purpose: "reset the password",
+        });
+      } catch (error) {
+        console.error("TimeCloud password-reset email delivery failed.", {
+          provider: config.resendApiKey ? "resend" : "smtp",
+          name: error instanceof Error ? error.name : "UnknownError",
+          code: typeof error?.code === "string" ? error.code : undefined,
+          status: Number.isInteger(error?.status) ? error.status : undefined,
+        });
+        throw error;
+      }
     };
   }
 

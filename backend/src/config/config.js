@@ -73,14 +73,22 @@ export function getServerConfig(env = process.env) {
     "API_ORIGIN",
   );
 
+  const resendApiKey = env.RESEND_API_KEY?.trim() || "";
+  const resendFrom = env.RESEND_FROM?.trim() || "";
+  if (Boolean(resendApiKey) !== Boolean(resendFrom)) {
+    throw new ServerConfigError(
+      "Configure both RESEND_API_KEY and RESEND_FROM to enable Resend email delivery.",
+    );
+  }
+  const resendConfigured = Boolean(resendApiKey && resendFrom);
   const smtpUrl = env.SMTP_URL?.trim() || "";
   const smtpFrom = env.SMTP_FROM?.trim() || "";
-  if (Boolean(smtpUrl) !== Boolean(smtpFrom)) {
+  if (!resendConfigured && Boolean(smtpUrl) !== Boolean(smtpFrom)) {
     throw new ServerConfigError(
       "Configure both SMTP_URL and SMTP_FROM to enable password reset email.",
     );
   }
-  if (smtpUrl) {
+  if (smtpUrl && !resendConfigured) {
     try {
       const parsedSmtpUrl = new URL(smtpUrl);
       if (!["smtp:", "smtps:"].includes(parsedSmtpUrl.protocol)) {
@@ -96,6 +104,8 @@ export function getServerConfig(env = process.env) {
     secret,
     appOrigin,
     apiOrigin,
+    resendApiKey,
+    resendFrom,
     smtpUrl,
     smtpFrom,
     privateDataEncryptionKey,
