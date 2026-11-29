@@ -1843,6 +1843,12 @@ export default function App() {
     const sourcePeriods = sourceDates
       .map((date) => getPayrollPeriodForDate(date))
       .filter(Boolean);
+    const sourcePeriodKeys = new Set(
+      sourcePeriods.map(
+        (sourcePeriod) =>
+          `${sourcePeriod.startDate}:${sourcePeriod.endDate}`,
+      ),
+    );
     let earliestPeriod =
       sourcePeriods.reduce(
         (earliest, candidate) =>
@@ -1911,6 +1917,9 @@ export default function App() {
           savedPayslip?.netPay ??
           Math.max(0, summary.recordedEarnings - deductions.total),
         pendingCount: savedPayslip ? 0 : countPendingPayrollRecords(period),
+        hasSourceData: sourcePeriodKeys.has(
+          `${period.startDate}:${period.endDate}`,
+        ),
         isCurrent:
           period.startDate === anchorPeriod.startDate &&
           period.endDate === anchorPeriod.endDate,

@@ -233,7 +233,7 @@ function PayslipCutoffDirectory({
                 id="payslipDirectoryDescription"
                 className="mt-0.5 text-[10px] text-slate-500"
               >
-                Search current and future cutoffs, or browse saved payslips.
+                Search cutoffs with finance data, or browse saved payslips.
               </p>
             </div>
           </div>

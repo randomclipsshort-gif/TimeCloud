@@ -113,6 +113,30 @@ export function getPayslipDirectoryPeriods({
   const includedPeriods = new Set(
     directoryPeriods.map((item) => getPeriodKey(item.period)),
   );
+  for (const item of payrollPeriods) {
+    if (
+      !item?.hasSourceData ||
+      !item?.period?.startDate ||
+      !item?.period?.endDate
+    ) {
+      continue;
+    }
+    const periodKey = getPeriodKey(item.period);
+    if (
+      includedPeriods.has(periodKey) ||
+      item.period.endDate >= currentPeriod.endDate
+    ) {
+      continue;
+    }
+
+    directoryPeriods.push({
+      ...item,
+      isCurrent: false,
+      isFuture: false,
+    });
+    includedPeriods.add(periodKey);
+  }
+
   for (const snapshot of payslipHistory) {
     if (!snapshot?.period?.startDate || !snapshot?.period?.endDate) continue;
     const periodKey = getPeriodKey(snapshot.period);
