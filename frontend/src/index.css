@@ -100,6 +100,16 @@
   }
 }
 
+@keyframes session-progress-complete {
+  from {
+    width: var(--session-progress-start-width, 88%);
+  }
+
+  to {
+    width: 100%;
+  }
+}
+
 .toast-enter-top {
   animation: toast-enter-top 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -130,9 +140,7 @@
 }
 
 .session-progress-indicator {
-  transition:
-    width 420ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 420ms ease-out;
+  opacity: 1;
 }
 
 .session-progress-active {
@@ -140,8 +148,8 @@
 }
 
 .session-progress-complete {
-  width: 100%;
-  opacity: 1;
+  animation: session-progress-complete 420ms cubic-bezier(0.16, 1, 0.3, 1)
+    forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -156,7 +164,8 @@
   }
 
   .session-progress-indicator {
-    transition: none;
+    animation: none;
+    width: 100%;
   }
 }
 

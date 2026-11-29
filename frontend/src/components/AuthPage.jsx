@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Clock3, Eye, EyeOff } from "lucide-react";
 import { authClient } from "../lib/authClient.js";
 
@@ -108,12 +108,14 @@ export default function AuthPage({
   const [loading, setLoading] = useState(false);
   const [registerPassword, setRegisterPassword] = useState("");
   const loginFormRef = useRef(null);
+  const progressBarRef = useRef(null);
+  const [completionStartWidth, setCompletionStartWidth] = useState("0px");
   const [sessionCardPhase, setSessionCardPhase] = useState(
     restoringSession ? "loading" : "hidden",
   );
   const wasRestoringSessionRef = useRef(restoringSession);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (restoringSession) {
       wasRestoringSessionRef.current = true;
       setSessionCardPhase("loading");
@@ -121,6 +123,11 @@ export default function AuthPage({
     }
     if (!wasRestoringSessionRef.current) return undefined;
     wasRestoringSessionRef.current = false;
+    const progressWidth =
+      progressBarRef.current?.getBoundingClientRect().width;
+    if (Number.isFinite(progressWidth)) {
+      setCompletionStartWidth(`${progressWidth}px`);
+    }
     setSessionCardPhase("complete");
     const fadeTimeout = window.setTimeout(
       () => setSessionCardPhase("fading"),
@@ -364,11 +371,15 @@ export default function AuthPage({
                   }
                 >
                   <span
+                    ref={progressBarRef}
                     className={`session-progress-indicator block h-full rounded-full bg-[#009966] ${
                       sessionCardPhase === "loading"
                         ? "session-progress-active"
                         : "session-progress-complete"
                     }`}
+                    style={{
+                      "--session-progress-start-width": completionStartWidth,
+                    }}
                   />
                 </div>
               </div>
