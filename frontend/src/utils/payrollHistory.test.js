@@ -144,7 +144,7 @@ test("snapshotted periods disappear from active payslip periods", () => {
   );
 });
 
-test("payslip cutoff directory uses saved history for previous periods", () => {
+test("payslip cutoff directory keeps past estimates available after a snapshot is deleted", () => {
   const currentPeriod = getPayrollPeriodForDate("2026-11-15");
   const firstFuturePeriod = getPayrollPeriodForDate("2026-11-26");
   const secondFuturePeriod = getPayrollPeriodForDate("2026-12-11");
@@ -170,15 +170,45 @@ test("payslip cutoff directory uses saved history for previous periods", () => {
       currentPeriod.endDate,
       firstFuturePeriod.endDate,
       secondFuturePeriod.endDate,
+      unsavedPreviousPeriod.endDate,
       savedPreviousPayslip.period.endDate,
     ],
   );
   assert.equal(
-    directoryPeriods.some(
+    directoryPeriods.find(
       ({ period }) => period.endDate === unsavedPreviousPeriod.endDate,
-    ),
-    false,
+    ).netPay,
+    800,
   );
+});
+
+test("deleted Nov 26-Dec 10 cutoff remains available after Dec 11", () => {
+  const currentPeriod = getPayrollPeriodForDate("2026-12-14");
+  const deletedPeriod = getPayrollPeriodForDate("2026-12-04");
+  const directoryPeriods = getPayslipDirectoryPeriods({
+    currentPeriod,
+    activePeriods: [
+      { period: currentPeriod, isCurrent: true },
+      {
+        period: getPayrollPeriodForDate("2026-12-26"),
+        isCurrent: false,
+      },
+    ],
+    payrollPeriods: [
+      { period: currentPeriod, netPay: 1200 },
+      { period: deletedPeriod, netPay: 950 },
+    ],
+    payslipHistory: [],
+  });
+
+  const availableDeletedPeriod = directoryPeriods.find(
+    ({ period }) => period.endDate === "2026-12-10",
+  );
+  assert.deepEqual(availableDeletedPeriod.period, {
+    startDate: "2026-11-26",
+    endDate: "2026-12-10",
+  });
+  assert.equal(availableDeletedPeriod.netPay, 950);
 });
 
 test("payslip snapshots require a valid semi-monthly period", () => {
