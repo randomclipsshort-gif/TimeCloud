@@ -83,6 +83,7 @@ import {
   getPayslipDirectoryPeriods,
   getPayslipPeriodsThroughNextJanuary,
   getUpcomingPayslipPeriods,
+  refreshPayslipSnapshotsForAttendance,
   removePayslipSnapshot,
 } from "./utils/payrollHistory.js";
 import {
@@ -1186,6 +1187,11 @@ export default function App() {
   const privateFinancialDataSkipNextSyncRef = useRef(false);
   const privateFinancialDataSyncTimerRef = useRef(null);
   const privateFinancialDataNeedsInitialSaveRef = useRef(false);
+  const attendanceSnapshotRefreshRef = useRef({
+    userId: null,
+    attendance: null,
+  });
+  const payslipAttendanceRefreshErrorRef = useRef(false);
   const legacyWorkspacePrivateDataRef = useRef({
     settings: localPrivateFinancialDefaults,
     attendance: {},
@@ -3019,12 +3025,149 @@ export default function App() {
       workspaceLoadedForUser !== user.id ||
       !workspaceLoadedRef.current ||
       privateFinancialDataStatus !== "ready"
+    ) {
+      attendanceSnapshotRefreshRef.current = {
+        userId: null,
+        attendance: null,
+      };
+      return;
+    }
+
+    const previous = attendanceSnapshotRefreshRef.current;
+    attendanceSnapshotRefreshRef.current = {
+      userId: user.id,
+      attendance,
+    };
+    if (previous.userId !== user.id || !previous.attendance) return;
+    if (previous.attendance !== attendance) {
+      privateFinancialDataSkipNextSyncRef.current = false;
+    }
+
+    try {
+      const nextHistory = refreshPayslipSnapshotsForAttendance(
+        historicalPayslipsRef.current,
+        previous.attendance,
+        attendance,
+        user.id,
+        (snapshot) => {
+          const period = snapshot.period;
+          const summary = summarizePayrollPeriod(
+            payrollAttendance,
+            period,
+            getPayrollRecordEarnings,
+            availableEmployeeIncentives,
+            getPayrollRecordHours,
+          );
+          const monthlyGrossPay = [10, 25].reduce((total, cutoffDay) => {
+            const monthPeriod = getPayrollPeriodForMonth(
+              period.endDate.slice(0, 7),
+              cutoffDay,
+            );
+            return total + summarizePayrollPeriod(
+              payrollAttendance,
+              monthPeriod,
+              getPayrollRecordEarnings,
+              availableEmployeeIncentives,
+              getPayrollRecordHours,
+            ).recordedEarnings;
+          }, 0);
+          const settings = getPayrollSettingsAtDate(period.endDate);
+          const deductionSettings =
+            getPayrollDeductionSettingsDefaults(settings);
+          const deductions = calculateCutoffPayrollDeductions({
+            period,
+            mode: deductionSettings.payrollDeductionMode,
+            monthlyGrossPay,
+            manualPerPaycheck: {
+              sss: deductionSettings.manualSssPerPaycheck,
+              philHealth: deductionSettings.manualPhilHealthPerPaycheck,
+              pagIbig: deductionSettings.manualPagIbigPerPaycheck,
+            },
+            settings: deductionSettings,
+          });
+          const earningsBreakdown = summarizePayrollEarningsBreakdown(
+            payrollAttendance,
+            period,
+            getPayrollRecordBreakdown,
+            availableEmployeeIncentives,
+            payrollSettingsHistory,
+          );
+
+          return createPayslipSnapshot({
+            employeeId: snapshot.employeeId,
+            employeeName: snapshot.employeeName,
+            period,
+            summary,
+            earningsBreakdown,
+            deductions,
+            netPay: summary.recordedEarnings - deductions.total,
+            settings: {
+              dailyWage: settings.dailyWage,
+              dailyAllowance: settings.dailyAllowance,
+              overtimeMultiplier: settings.overtimeMultiplier,
+              nightDifferential: settings.nightDifferential,
+              payrollDeductions: deductionSettings,
+            },
+          });
+        },
+      );
+      payslipAttendanceRefreshErrorRef.current = false;
+      if (nextHistory !== historicalPayslipsRef.current) {
+        historicalPayslipsRef.current = nextHistory;
+        setHistoricalPayslips(nextHistory);
+        setActiveHistoricalPayslip((current) =>
+          current
+            ? nextHistory.find((snapshot) => snapshot.id === current.id) ||
+              current
+            : current,
+        );
+      }
+      if (privateFinancialDataError.startsWith(
+        "Attendance changed, but saved payslips",
+      )) {
+        setPrivateFinancialDataError("");
+      }
+    } catch {
+      attendanceSnapshotRefreshRef.current = previous;
+      payslipAttendanceRefreshErrorRef.current = true;
+      const message =
+        "Attendance changed, but saved payslips could not be refreshed. Check the attendance and payroll data, then try again.";
+      setPrivateFinancialDataError(message);
+      notify({
+        variant: "error",
+        title: "Saved payslips were not refreshed",
+        description: message,
+      });
+    }
+  }, [
+    attendance,
+    availableEmployeeIncentives,
+    getPayrollRecordBreakdown,
+    getPayrollRecordEarnings,
+    getPayrollRecordHours,
+    getPayrollSettingsAtDate,
+    notify,
+    payrollAttendance,
+    payrollSettingsHistory,
+    privateFinancialDataError,
+    privateFinancialDataStatus,
+    user?.id,
+    workspaceLoadedForUser,
+  ]);
+
+  useEffect(() => {
+    if (
+      !user?.id ||
+      workspaceLoadedForUser !== user.id ||
+      !workspaceLoadedRef.current ||
+      privateFinancialDataStatus !== "ready"
     )
       return;
     if (privateFinancialDataSkipNextSyncRef.current) {
       privateFinancialDataSkipNextSyncRef.current = false;
       return;
     }
+    if (payslipAttendanceRefreshErrorRef.current) return;
     const payload = createPrivateFinancialPayload();
     privateFinancialDataSyncTimerRef.current = window.setTimeout(() => {
       privateFinancialDataSyncTimerRef.current = null;
@@ -4235,8 +4378,11 @@ export default function App() {
       updateToast(deleteToast.id, {
         variant: "success",
         title: "Payslip deleted",
-        description: `${formatPayrollPeriod(snapshot.period)} was removed from your payslip history.`,
+        description: `${formatPayrollPeriod(snapshot.period)} was removed from your payslip history. Undo is available for 30 seconds.`,
         actionLabel: "Undo",
+        persistent: false,
+        autoDismiss: true,
+        duration: 30_000,
         onAction: () =>
           undoDeleteHistoricalPayslip(snapshot, deleteToast.id),
       });

@@ -218,6 +218,30 @@ test("supports adding and removing a toast action during transitions", () => {
   store.destroy();
 });
 
+test("auto-dismisses a recoverable deletion notification after its undo window", () => {
+  const { store, clock } = createStore();
+  const toast = store.notify({
+    variant: "loading",
+    title: "Deleting",
+    persistent: true,
+  });
+
+  store.update(toast.id, {
+    variant: "success",
+    title: "Deleted",
+    actionLabel: "Undo",
+    persistent: false,
+    autoDismiss: true,
+    duration: 30_000,
+  });
+  clock.advance(29_999);
+  assert.equal(store.getSnapshot()[0].isExiting, false);
+
+  clock.advance(1);
+  assert.equal(store.getSnapshot()[0].isExiting, true);
+  store.destroy();
+});
+
 test("cleans up dismissal and exit timers when destroyed", () => {
   const clock = createFakeClock();
   const { store } = createStore(clock);

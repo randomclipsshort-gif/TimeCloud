@@ -7,6 +7,7 @@ import {
   getPayslipDirectoryPeriods,
   getPayslipPeriodsThroughNextJanuary,
   getUpcomingPayslipPeriods,
+  refreshPayslipSnapshotsForAttendance,
   removePayslipSnapshot,
 } from "./payrollHistory.js";
 import { getPayrollPeriodForDate } from "./payrollPeriods.js";
@@ -17,7 +18,7 @@ const createSnapshot = (endDate = period.endDate) => createPayslipSnapshot({
   employeeName: "Example Employee",
   period: endDate === period.endDate
     ? period
-    : { startDate: "2026-11-11", endDate },
+    : getPayrollPeriodForDate(endDate),
   generatedAt: "2026-11-03T00:00:00.000Z",
   summary: {
     recordedEarnings: 1000,
@@ -211,4 +212,53 @@ test("removes a saved payslip without changing the existing history", () => {
     () => removePayslipSnapshot(history, "missing"),
     /could not be found/,
   );
+});
+
+test("attendance edits refresh saved cutoffs in the edited period and month", () => {
+  const employeeSnapshot = createSnapshot();
+  const secondCutoff = createSnapshot("2026-11-25");
+  const otherMonth = createSnapshot("2026-12-10");
+  const otherEmployee = createPayslipSnapshot({
+    ...employeeSnapshot,
+    employeeId: "employee-2",
+    period,
+  });
+  const history = [
+    employeeSnapshot,
+    secondCutoff,
+    otherMonth,
+    otherEmployee,
+  ];
+  const previousAttendance = { "2026-10-30": { type: "Present", hours: 8 } };
+  const attendance = { "2026-10-30": { type: "Present", hours: 9 } };
+  const refreshed = refreshPayslipSnapshotsForAttendance(
+    history,
+    previousAttendance,
+    attendance,
+    "employee-1",
+    (snapshot) => ({ ...snapshot, netPay: snapshot.netPay + 10 }),
+  );
+
+  assert.notEqual(refreshed, history);
+  assert.equal(refreshed[0].netPay, employeeSnapshot.netPay + 10);
+  assert.equal(refreshed[1].netPay, secondCutoff.netPay + 10);
+  assert.equal(refreshed[2], otherMonth);
+  assert.equal(refreshed[3], otherEmployee);
+  assert.equal(history[0].netPay, employeeSnapshot.netPay);
+});
+
+test("attendance edits outside a saved month leave its snapshot unchanged", () => {
+  const snapshot = createSnapshot();
+  const history = [snapshot];
+  const refreshed = refreshPayslipSnapshotsForAttendance(
+    history,
+    { "2026-12-05": { type: "Present" } },
+    { "2026-12-05": { type: "Absent" } },
+    "employee-1",
+    () => {
+      throw new Error("An unrelated cutoff must not be refreshed.");
+    },
+  );
+
+  assert.equal(refreshed, history);
 });

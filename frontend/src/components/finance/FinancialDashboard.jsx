@@ -2359,7 +2359,7 @@ export default function FinancialDashboard({
                                   if (
                                     await requestConfirmation({
                                       title: "Delete saved payslip?",
-                                      message: `Delete the saved payslip for ${formatPayrollPeriod(snapshot.period)}? This cannot be undone.`,
+                                      message: `Delete the saved payslip for ${formatPayrollPeriod(snapshot.period)}? You can undo this for 30 seconds.`,
                                       confirmLabel: "Delete payslip",
                                       variant: "danger",
                                     })

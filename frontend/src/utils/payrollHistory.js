@@ -1,6 +1,7 @@
 import {
   getCalendarPayrollPeriod,
   getNextPayrollPeriod,
+  getPayrollPeriodForDate,
   getPayrollPeriodForEndDate,
 } from "./payrollPeriods.js";
 
@@ -219,6 +220,73 @@ export function removePayslipSnapshot(history, snapshotId) {
     throw new Error("The saved payslip could not be found.");
   }
   return nextHistory;
+}
+
+export function refreshPayslipSnapshotsForAttendance(
+  history,
+  previousAttendance,
+  attendance,
+  employeeId,
+  refreshSnapshot,
+) {
+  if (
+    !Array.isArray(history) ||
+    !previousAttendance ||
+    typeof previousAttendance !== "object" ||
+    !attendance ||
+    typeof attendance !== "object" ||
+    typeof employeeId !== "string" ||
+    !employeeId ||
+    typeof refreshSnapshot !== "function"
+  ) {
+    throw new Error("The attendance history update is invalid.");
+  }
+
+  const changedDates = [
+    ...Object.keys(previousAttendance),
+    ...Object.keys(attendance),
+  ].filter((date) =>
+    JSON.stringify(previousAttendance[date]) !== JSON.stringify(attendance[date]),
+  );
+  if (changedDates.length === 0) return history;
+
+  const changedPayrollMonths = new Set(
+    changedDates
+      .map((date) => getPayrollPeriodForDate(date)?.endDate.slice(0, 7))
+      .filter(Boolean),
+  );
+  let updated = false;
+  const nextHistory = history.map((snapshot) => {
+    if (
+      snapshot?.employeeId !== employeeId ||
+      typeof snapshot?.period?.startDate !== "string" ||
+      typeof snapshot?.period?.endDate !== "string"
+    ) {
+      return snapshot;
+    }
+
+    const affectsSnapshot =
+      changedPayrollMonths.has(snapshot.period.endDate.slice(0, 7)) ||
+      changedDates.some((date) =>
+        date >= snapshot.period.startDate && date <= snapshot.period.endDate,
+      );
+    if (!affectsSnapshot) return snapshot;
+
+    const refreshedSnapshot = refreshSnapshot(snapshot);
+    if (
+      !isValidPayslipSnapshot(refreshedSnapshot) ||
+      refreshedSnapshot.id !== snapshot.id ||
+      refreshedSnapshot.employeeId !== snapshot.employeeId ||
+      refreshedSnapshot.period.startDate !== snapshot.period.startDate ||
+      refreshedSnapshot.period.endDate !== snapshot.period.endDate
+    ) {
+      throw new Error("The updated payslip snapshot is invalid.");
+    }
+    updated = true;
+    return refreshedSnapshot;
+  });
+
+  return updated ? nextHistory : history;
 }
 
 export function findPayslipSnapshot(history, employeeId, period) {
