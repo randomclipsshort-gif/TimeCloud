@@ -41,6 +41,33 @@ test("maps cutoff dates to inclusive semi-monthly periods", () => {
   });
 });
 
+test("counts paid leave days separately from recorded work hours", () => {
+  const period = getPayrollPeriodForDate("2026-10-10");
+  const summary = summarizePayrollPeriod({
+    "2026-10-02": {
+      type: "Regular",
+      workStartTime: "08:00",
+      workEndTime: "16:00",
+      est: "₱800.00 PHP",
+    },
+    "2026-10-03": {
+      type: "Leave",
+      leaveCode: "SL",
+      est: "₱800.00 PHP",
+    },
+    "2026-10-04": {
+      type: "Leave",
+      leaveCode: "VL",
+      est: "₱800.00 PHP",
+    },
+  }, period);
+
+  assert.equal(summary.eligibleWorkdays, 1);
+  assert.equal(summary.paidLeaveDays, 2);
+  assert.equal(summary.actualPaidHours, 8);
+  assert.equal(summary.recordedEarnings, 2400);
+});
+
 test("selects the adjacent first and second cutoff periods around a date", () => {
   assert.deepEqual(getPayrollCutoffPeriodsForDate("2026-11-11"), {
     firstCutoff: { startDate: "2026-10-26", endDate: "2026-11-10" },
@@ -139,6 +166,7 @@ test("assigns the full overnight shift to the cutoff containing its start date",
     summarizePayrollPeriod(attendance, getPayrollPeriodForDate("2026-10-10")),
     {
       eligibleWorkdays: 1,
+      paidLeaveDays: 0,
       regularHours: 8,
       overtimeHours: 0,
       potentialOvertimeHours: 0,
@@ -151,6 +179,7 @@ test("assigns the full overnight shift to the cutoff containing its start date",
     summarizePayrollPeriod(attendance, getPayrollPeriodForDate("2026-10-25")),
     {
       eligibleWorkdays: 2,
+      paidLeaveDays: 0,
       regularHours: 11,
       overtimeHours: 1,
       potentialOvertimeHours: 0,
@@ -163,6 +192,7 @@ test("assigns the full overnight shift to the cutoff containing its start date",
     summarizePayrollPeriod(attendance, getPayrollPeriodForDate("2026-10-26")),
     {
       eligibleWorkdays: 0,
+      paidLeaveDays: 0,
       regularHours: 0,
       overtimeHours: 0,
       potentialOvertimeHours: 0,
@@ -184,6 +214,7 @@ test("includes a cutoff-date night shift in full even when it ends the next day"
     summarizePayrollPeriod(attendance, getPayrollPeriodForDate("2026-11-10")),
     {
       eligibleWorkdays: 1,
+      paidLeaveDays: 0,
       regularHours: 8,
       overtimeHours: 0,
       potentialOvertimeHours: 0,
@@ -196,6 +227,7 @@ test("includes a cutoff-date night shift in full even when it ends the next day"
     summarizePayrollPeriod(attendance, getPayrollPeriodForDate("2026-11-11")),
     {
       eligibleWorkdays: 0,
+      paidLeaveDays: 0,
       regularHours: 0,
       overtimeHours: 0,
       potentialOvertimeHours: 0,

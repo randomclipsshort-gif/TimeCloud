@@ -599,6 +599,13 @@ export default function PayslipModal({
   const recordedWorkdays = Number.isFinite(activeSummary.eligibleWorkdays)
     ? `${activeSummary.eligibleWorkdays} worked day${activeSummary.eligibleWorkdays === 1 ? "" : "s"} · `
     : "";
+  const paidLeaveDays = Number.isFinite(activeSummary.paidLeaveDays)
+    ? activeSummary.paidLeaveDays
+    : activeBreakdown.items
+        .filter((item) =>
+          ["paidSickLeave", "otherPaidLeave"].includes(item.id),
+        )
+        .reduce((total, item) => total + (Number(item.units) || 0), 0);
   const formatUnits = (units) =>
     Number.isInteger(units)
       ? String(units)
@@ -785,12 +792,20 @@ export default function PayslipModal({
                     )}
                   </div>
                 ) : (
-                  <span
-                    className={`mt-1.5 block truncate text-xs font-semibold text-slate-800 ${label === "Employee" ? "uppercase" : ""}`}
-                    title={value}
-                  >
-                    {value}
-                  </span>
+                  <>
+                    <span
+                      className={`mt-1.5 block truncate text-xs font-semibold text-slate-800 ${label === "Employee" ? "uppercase" : ""}`}
+                      title={value}
+                    >
+                      {value}
+                    </span>
+                    {label === "Recorded hours" && paidLeaveDays > 0 && (
+                      <span className="mt-1 block text-[10px] font-medium text-slate-500">
+                        {paidLeaveDays} paid leave day
+                        {paidLeaveDays === 1 ? "" : "s"}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
             ))}

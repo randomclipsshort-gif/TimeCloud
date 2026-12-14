@@ -188,6 +188,7 @@ export function summarizePayrollPeriod(
   if (!parsedStart || !parsedEnd || parsedStart.ordinal > parsedEnd.ordinal) {
     return {
       eligibleWorkdays: 0,
+      paidLeaveDays: 0,
       regularHours: 0,
       overtimeHours: 0,
       potentialOvertimeHours: 0,
@@ -198,6 +199,7 @@ export function summarizePayrollPeriod(
   }
 
   let eligibleWorkdays = 0;
+  let paidLeaveDays = 0;
   let regularMinutes = 0;
   let overtimeMinutes = 0;
   let potentialOvertimeMinutes = 0;
@@ -218,7 +220,10 @@ export function summarizePayrollPeriod(
     }
 
     if (record.type === "Leave") {
-      if (dateIsInPeriod) recordedEarnings += getAmount(record.est);
+      if (dateIsInPeriod) {
+        paidLeaveDays += 1;
+        recordedEarnings += getAmount(record.est);
+      }
       continue;
     }
     if (record.type === "Absent") {
@@ -272,6 +277,7 @@ export function summarizePayrollPeriod(
 
   return {
     eligibleWorkdays,
+    paidLeaveDays,
     regularHours: regularMinutes / 60,
     overtimeHours: overtimeMinutes / 60,
     potentialOvertimeHours: potentialOvertimeMinutes / 60,
