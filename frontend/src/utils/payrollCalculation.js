@@ -349,6 +349,25 @@ export function calculateAttendancePayroll({
   }
 
   const dailyWage = getPayrollDailyWage(settings);
+  const reasons = [];
+  if (dailyWage === null) reasons.push("Configure a daily wage in Settings.");
+
+  if (type === "Leave") {
+    if (reasons.length) return getIncompleteResult(reasons, hours);
+    const leaveAmount = dailyWage;
+    const category = record.leaveCode === "SL" ? "paidSickLeave" : "otherPaidLeave";
+    return {
+      status: "ready",
+      reasons: [],
+      hours,
+      breakdown: { [category]: leaveAmount },
+      earnings: leaveAmount,
+      dailyWage,
+      nightDifferentialPay: 0,
+      overtimePay: 0,
+    };
+  }
+
   if (
     isRegularHoliday &&
     (type === "Absent" || !hasAttendanceTimeData(record))
@@ -374,25 +393,6 @@ export function calculateAttendancePayroll({
         overtimeHours: 0,
       },
       earnings: dailyWage,
-      dailyWage,
-      nightDifferentialPay: 0,
-      overtimePay: 0,
-    };
-  }
-
-  const reasons = [];
-  if (dailyWage === null) reasons.push("Configure a daily wage in Settings.");
-
-  if (type === "Leave") {
-    if (reasons.length) return getIncompleteResult(reasons, hours);
-    const leaveAmount = dailyWage;
-    const category = record.leaveCode === "SL" ? "paidSickLeave" : "otherPaidLeave";
-    return {
-      status: "ready",
-      reasons: [],
-      hours,
-      breakdown: { [category]: leaveAmount },
-      earnings: leaveAmount,
       dailyWage,
       nightDifferentialPay: 0,
       overtimePay: 0,

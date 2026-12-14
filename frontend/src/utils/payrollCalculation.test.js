@@ -815,6 +815,50 @@ test("unassigned regular holidays earn 100% without a shift and 200% when worked
   );
 });
 
+test("sick leave on a regular holiday appears in the payslip leave breakdown", () => {
+  const date = "2026-11-30";
+  const holiday = statutoryHolidays2026.find((item) => item.date === date);
+  const record = {
+    type: "Leave",
+    leaveCode: "SL",
+    est: "P1000.00 PHP",
+  };
+  const calculation = calculateAttendancePayroll({
+    record,
+    date,
+    settings: configuredSettings,
+    holiday,
+    holidayEligibilityConfirmed: true,
+  });
+  const period = getPayrollPeriodForDate(date);
+  const attendance = { [date]: record };
+  const summary = summarizePayrollPeriod(
+    attendance,
+    period,
+    (entry, entryDate) =>
+      calculateAttendancePayroll({
+        record: entry,
+        date: entryDate,
+        settings: configuredSettings,
+        holiday,
+      }).earnings,
+  );
+  const earningsBreakdown = summarizePayrollEarningsBreakdown(
+    attendance,
+    period,
+    () => calculation.breakdown,
+  );
+
+  assert.equal(calculation.earnings, 1000);
+  assert.equal(calculation.breakdown.paidSickLeave, 1000);
+  assert.equal(calculation.breakdown.regularHoliday, undefined);
+  assert.equal(summary.recordedEarnings, 1000);
+  assert.deepEqual(
+    earningsBreakdown.items.map(({ id, total }) => [id, total]),
+    [["paidSickLeave", 1000]],
+  );
+});
+
 test("holiday overtime excludes the scheduled one-hour break on a nine-hour shift", () => {
   const record = {
     ...nightShift,
