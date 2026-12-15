@@ -6368,6 +6368,11 @@ export default function App() {
                 }
               : {}),
           }));
+          if (payrollUpdate) {
+            setAttendance((current) =>
+                mergeLocalPrivateAttendance(current, payrollUpdate.attendance),
+            );
+          }
         }
       } catch (error) {
         const conflict = error?.code === "REVISION_CONFLICT";

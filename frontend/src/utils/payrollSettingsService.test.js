@@ -22,6 +22,7 @@ import { summarizePayrollEarningsBreakdown } from "./payrollEarningsBreakdown.js
 import {
   appendPayslipSnapshot,
   createPayslipSnapshot,
+  refreshPayslipSnapshotsForAttendance,
 } from "./payrollHistory.js";
 import {
   createPayrollSettingsUpdate,
@@ -353,7 +354,7 @@ test("effective-dated settings updates recalculate only records on or after the 
 test("backdated allowance updates carry forward until a later allowance change", () => {
   const oldSettings = {
     ...unconfiguredSettings,
-    dailyWage: "800",
+    dailyWage: "900",
     dailyAllowance: "18",
     payrollSettingsHistory: [
       {
@@ -382,30 +383,85 @@ test("backdated allowance updates carry forward until a later allowance change",
     workStartTime: "08:00",
     workEndTime: "16:00",
   };
+  const sourceAttendance = { "2026-12-11": dayShift };
+  const previousPrivateAttendance = recalculatePrivateAttendance({
+    attendance: sourceAttendance,
+    settings: oldSettings,
+  });
+  const previousAttendance = mergeLocalPrivateAttendance(
+    sourceAttendance,
+    previousPrivateAttendance,
+  );
+  const savedSnapshot = createPayslipSnapshot({
+    employeeId: "employee-1",
+    employeeName: "Example Employee",
+    period: getPayrollPeriodForDate("2026-12-11"),
+    generatedAt: "2026-12-25T00:00:00.000Z",
+    summary: { recordedEarnings: 918, regularHours: 8, overtimeHours: 0 },
+    earningsBreakdown: {
+      items: [{
+        id: "allowance",
+        label: "Allowance",
+        unit: "days",
+        units: 1,
+        rate: 18,
+        total: 18,
+      }],
+    },
+    deductions: { items: [], total: 0, employeeContributionTotal: 0 },
+    netPay: 918,
+    settings: { dailyAllowance: "18" },
+  });
   const update = createPayrollSettingsUpdate({
     currentSettings: oldSettings,
-    nextSettings: { ...oldSettings, dailyAllowance: "25" },
+    nextSettings: { ...oldSettings, dailyAllowance: "16" },
     effectiveDate: "2026-10-26",
-    attendance: {
-      "2026-12-11": dayShift,
-    },
+    attendance: sourceAttendance,
   });
 
   assert.equal(
     update.attendance["2026-12-11"].payrollCalculation.breakdown.allowance,
-    25,
+    16,
   );
   assert.equal(
     update.attendance["2026-12-11"].payrollCalculation.breakdown.basicPay,
     900,
   );
+  const updatedAttendance = mergeLocalPrivateAttendance(
+    sourceAttendance,
+    update.attendance,
+  );
+  const refreshedPayslips = refreshPayslipSnapshotsForAttendance(
+    [savedSnapshot],
+    previousAttendance,
+    updatedAttendance,
+    "employee-1",
+    (snapshot) => ({
+      ...snapshot,
+      summary: { ...snapshot.summary, recordedEarnings: 916 },
+      earningsBreakdown: {
+        items: [{
+          id: "allowance",
+          label: "Allowance",
+          unit: "days",
+          units: 1,
+          rate: updatedAttendance["2026-12-11"].payrollCalculation.breakdown.allowance,
+          total: updatedAttendance["2026-12-11"].payrollCalculation.breakdown.allowance,
+        }],
+      },
+      netPay: 916,
+      settings: { dailyAllowance: "16" },
+    }),
+  );
+  assert.equal(refreshedPayslips[0].earningsBreakdown.items[0].rate, 16);
+  assert.equal(refreshedPayslips[0].netPay, 916);
   assert.equal(
     getPayrollSettingsForDate(
       update.settings.payrollSettingsHistory,
       update.settings,
       "2026-12-11",
     ).dailyAllowance,
-    "25",
+    "16",
   );
 
   const laterAllowanceHistory = [
@@ -427,7 +483,7 @@ test("backdated allowance updates carry forward until a later allowance change",
     },
     nextSettings: {
       ...oldSettings,
-      dailyAllowance: "25",
+      dailyAllowance: "16",
       payrollSettingsHistory: laterAllowanceHistory,
     },
     effectiveDate: "2026-10-26",
