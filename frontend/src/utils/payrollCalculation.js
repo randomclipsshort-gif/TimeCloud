@@ -246,6 +246,9 @@ export function buildPayrollSettingsHistory({
         settings: getSettingsSnapshot(version.settings),
       }))
     : [];
+  versions.sort((left, right) =>
+    left.effectiveDate.localeCompare(right.effectiveDate),
+  );
   const sourceDates = Object.keys(attendance)
     .filter(isValidDateKey)
     .sort();
@@ -270,17 +273,63 @@ export function buildPayrollSettingsHistory({
     nextEffectiveDate = sourceDates[0];
   }
 
+  const currentSnapshot = getSettingsSnapshot(currentSettings);
+  const nextSnapshot = getSettingsSnapshot(nextSettings);
+  const changedKeys = payrollRateSettingKeys.filter(
+    (key) => currentSnapshot[key] !== nextSnapshot[key],
+  );
+  const priorVersion =
+    versions
+      .filter((version) => version.effectiveDate <= nextEffectiveDate)
+      .at(-1) || versions[0];
+  const effectiveSettings = {
+    ...(priorVersion?.settings || currentSnapshot),
+    ...Object.fromEntries(changedKeys.map((key) => [key, nextSnapshot[key]])),
+  };
   const nextVersion = {
     effectiveDate: nextEffectiveDate,
-    settings: getSettingsSnapshot(nextSettings),
+    settings: effectiveSettings,
   };
-  const retainedVersions = versions.filter(
-    (version) => version.effectiveDate !== nextEffectiveDate,
-  );
-  retainedVersions.push(nextVersion);
-  return retainedVersions.sort((left, right) =>
-    left.effectiveDate.localeCompare(right.effectiveDate),
-  );
+  const retainedVersions = [];
+  let previousOriginalSettings = null;
+  let previousUpdatedSettings = null;
+  let inserted = false;
+  for (const version of versions) {
+    if (version.effectiveDate === nextEffectiveDate) {
+      retainedVersions.push(nextVersion);
+      inserted = true;
+      previousOriginalSettings = version.settings;
+      previousUpdatedSettings = nextVersion.settings;
+      continue;
+    }
+
+    if (version.effectiveDate > nextEffectiveDate) {
+      if (!inserted) {
+        retainedVersions.push(nextVersion);
+        inserted = true;
+        previousOriginalSettings = priorVersion?.settings || version.settings;
+        previousUpdatedSettings = effectiveSettings;
+      }
+      const settings = { ...version.settings };
+      for (const key of changedKeys) {
+        if (
+          previousOriginalSettings &&
+          version.settings[key] === previousOriginalSettings[key]
+        ) {
+          settings[key] = previousUpdatedSettings[key];
+        }
+      }
+      retainedVersions.push({ ...version, settings });
+    } else {
+      retainedVersions.push(version);
+    }
+
+    previousOriginalSettings = version.settings;
+    previousUpdatedSettings =
+      retainedVersions[retainedVersions.length - 1].settings;
+  }
+  if (!inserted) retainedVersions.push(nextVersion);
+  return retainedVersions;
 }
 
 function getIncompleteResult(reasons, hours = null) {

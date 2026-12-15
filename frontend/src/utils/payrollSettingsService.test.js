@@ -350,6 +350,98 @@ test("effective-dated settings updates recalculate only records on or after the 
   );
 });
 
+test("backdated allowance updates carry forward until a later allowance change", () => {
+  const oldSettings = {
+    ...unconfiguredSettings,
+    dailyWage: "800",
+    dailyAllowance: "18",
+    payrollSettingsHistory: [
+      {
+        effectiveDate: "2026-10-01",
+        settings: {
+          ...unconfiguredSettings,
+          dailyWage: "800",
+          dailyAllowance: "18",
+        },
+      },
+      {
+        effectiveDate: "2026-11-01",
+        settings: {
+          ...unconfiguredSettings,
+          dailyWage: "900",
+          dailyAllowance: "18",
+        },
+      },
+    ],
+  };
+  const dayShift = {
+    ...nightShift,
+    shift: "Day",
+    shiftStartTime: "08:00",
+    shiftEndTime: "16:00",
+    workStartTime: "08:00",
+    workEndTime: "16:00",
+  };
+  const update = createPayrollSettingsUpdate({
+    currentSettings: oldSettings,
+    nextSettings: { ...oldSettings, dailyAllowance: "25" },
+    effectiveDate: "2026-10-26",
+    attendance: {
+      "2026-12-11": dayShift,
+    },
+  });
+
+  assert.equal(
+    update.attendance["2026-12-11"].payrollCalculation.breakdown.allowance,
+    25,
+  );
+  assert.equal(
+    update.attendance["2026-12-11"].payrollCalculation.breakdown.basicPay,
+    900,
+  );
+  assert.equal(
+    getPayrollSettingsForDate(
+      update.settings.payrollSettingsHistory,
+      update.settings,
+      "2026-12-11",
+    ).dailyAllowance,
+    "25",
+  );
+
+  const laterAllowanceHistory = [
+    ...oldSettings.payrollSettingsHistory,
+    {
+      effectiveDate: "2026-12-01",
+      settings: {
+        ...unconfiguredSettings,
+        dailyWage: "900",
+        dailyAllowance: "30",
+      },
+    },
+  ];
+  const withLaterAllowance = createPayrollSettingsUpdate({
+    currentSettings: {
+      ...oldSettings,
+      dailyAllowance: "30",
+      payrollSettingsHistory: laterAllowanceHistory,
+    },
+    nextSettings: {
+      ...oldSettings,
+      dailyAllowance: "25",
+      payrollSettingsHistory: laterAllowanceHistory,
+    },
+    effectiveDate: "2026-10-26",
+  });
+  assert.equal(
+    getPayrollSettingsForDate(
+      withLaterAllowance.settings.payrollSettingsHistory,
+      withLaterAllowance.settings,
+      "2026-12-11",
+    ).dailyAllowance,
+    "30",
+  );
+});
+
 test("Nov 11-14 night attendance uses first configured settings and reconciles payroll", () => {
   const nightSettings = {
     dailyWage: "645",
